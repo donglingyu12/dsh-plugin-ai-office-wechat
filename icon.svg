@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+  <defs>
+    <linearGradient id="aiow-doc" x1="7" y1="4" x2="29" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4F8EF7"/>
+      <stop offset="1" stop-color="#1D4ED8"/>
+    </linearGradient>
+  </defs>
+  <path d="M10 4.5h10.2a3 3 0 0 1 2.12.88l4.8 4.8A3 3 0 0 1 28 12.3V29a2.5 2.5 0 0 1-2.5 2.5H10A2.5 2.5 0 0 1 7.5 29V7A2.5 2.5 0 0 1 10 4.5Z" fill="url(#aiow-doc)"/>
+  <path d="M20.2 4.5v5.4a1.8 1.8 0 0 0 1.8 1.8h5.4" fill="#C7DBFF" opacity=".92"/>
+  <path d="M12 16.2h11M12 20.6h7.3" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="25.3" cy="25.1" r="6.1" fill="#0F766E" stroke="#fff" stroke-width="1.6"/>
+  <path d="m22.5 25.1 1.8 1.8 3.5-3.7" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

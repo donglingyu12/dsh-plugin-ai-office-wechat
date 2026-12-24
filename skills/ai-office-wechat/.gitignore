@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+tests/_tmp/
+tests/_last_run.txt
+
+# Never commit local credentials or per-account runtime data.
+secrets.local.json
+data/

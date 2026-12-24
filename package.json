@@ -1,0 +1,68 @@
+{
+  "name": "dsh-plugin-ai-office-wechat",
+  "version": "0.1.0",
+  "description": "AI 办公公众号工作台：把 AI 办公选题、成稿、封面、校验和微信草稿/发布流程带进 DSH；内置 ai-office-wechat 技能，带左侧栏状态面板。",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/donglingyu12/dsh-plugin-ai-office-wechat.git"
+  },
+  "homepage": "https://github.com/donglingyu12/dsh-plugin-ai-office-wechat#readme",
+  "bugs": {
+    "url": "https://github.com/donglingyu12/dsh-plugin-ai-office-wechat/issues"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib",
+    "skills",
+    "locale",
+    "assets",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "README.en.md",
+    "PUBLISHING.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=22.12.0",
+    "dsh": "^0.3.0-rc.3"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "ai-office",
+    "wechat",
+    "公众号",
+    "workbuddy",
+    "agent-skill"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

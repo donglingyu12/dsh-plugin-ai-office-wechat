@@ -1,0 +1,51 @@
+# AI office WeChat workbench (DSH plugin)
+
+An AI-office WeChat Official Account publishing workflow for DeepSeek Harness: a left-sidebar workbench plus the bundled `ai-office-wechat` agent skill.
+
+Requires DSH `^0.3.0-rc.3`, Node 22.12+ and **Python 3.10+** for the actual drafting workflow. Pillow is optional (without it, uses the bundled default cover).
+
+## What it does
+
+- Registers the bundled `ai-office-wechat` skill automatically when enabled. The skill handles topic pickup, drafting, cover generation, validation and delivery to a WeChat draft box or publication via the official API.
+- Adds an **AI office account** entry in the left sidebar. The workbench shows the next due date, current issue, publish mode, whether WeChat credentials are configured, and issue/publish history.
+- Configuration is file-based: edit `config.json` and `secrets.local.json` in the data directory yourself. The workbench only reports whether secrets are configured; it never returns AppID/AppSecret contents to the browser.
+
+## Install
+
+1. Put this package directory on the local machine.
+2. In DSH open **Plugins** → **Add plugin**, choose this directory. Once enabled, the sidebar entry and bundled skill become available.
+3. Published npm versions can be installed by package name once the package is listed in a plugin-market index: `dsh-plugin-ai-office-wechat`.
+
+## First run
+
+1. Open **AI office account** in the left sidebar and copy the data directory (default `~/wechat-ai-office`; override with `WECHAT_AI_OFFICE_HOME`).
+2. In DSH chat tell the agent: “Use the ai-office-wechat skill to initialize publishing data.” Or run:
+
+   ```bash
+   python "<plugin-dir>/skills/ai-office-wechat/scripts/office.py" init --data-dir "<data-dir>" --start-date 2026-12-24 --interval-days 2
+   ```
+
+3. Edit `config.json` and `secrets.local.json` in the data directory.
+4. Add a DSH scheduled task (Schedules in the sidebar) or just ask: “Use the ai-office-wechat skill to write the next issue from the current topic and show me a preview first.”
+
+## Configuration files
+
+- `config.json`: `publish_mode` (`local` | `draft` | `submit`; default `draft`), `account_name`, `author`, comment settings, `ai_disclosure`.
+- `secrets.local.json`: `{"appid":"wx_your_appid","secret":"your_appsecret"}` from the official account's setup page. Alternatively set `WECHAT_APPID` / `WECHAT_APPSECRET`. Never commit or share the AppSecret.
+
+For personal or unverified accounts WeChat generally limits the publish API; keep `draft` (upload to draft box, confirm manually in the official-account backend). See `skills/ai-office-wechat/references/wechat-api.md`.
+
+## Development
+
+```bash
+node --check lib/client.js
+node --check lib/index.js
+node --test
+npm pack --dry-run
+```
+
+The workbench calls the read-only host route `GET api/ai-office-wechat/status`. No real credentials, articles or analytics are included. Uninstalling the plugin does not delete your data directory.
+
+## License
+
+MIT

@@ -1,0 +1,8 @@
+node_modules/
+*.tgz
+test-output.txt
+test/_tmp/
+__pycache__/
+*.py[cod]
+secrets.local.json
+.env
