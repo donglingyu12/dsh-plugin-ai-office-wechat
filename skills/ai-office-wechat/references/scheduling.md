@@ -1,9 +1,10 @@
 # 把发刊任务挂到定时器上（可移植到其他 harness）
 
-这个技能把**创作**和**时间/投递**分开：
+这个技能把**创作**、**人工审核**和**投递**分开：
 
 - 负责创作的是你的 Agent（按 `SKILL.md` + `references/editorial-playbook.md` 写稿、审稿）。
-- 负责节奏与投递的是 `scripts/office.py`：`state.json` 决定今天是否到期，`result.json` 保证草稿/发布不重复；不依赖某个特定 harness 的调度器实现。
+- 负责节奏、审核闸门与投递的是 `scripts/office.py`：`state.json` 决定今天是否到期，`approval.json` 记录用户对已审内容的确认，`result.json` 保证草稿/发布不重复。
+- `publish` 是硬闸门：没有与当前 `article.md`、`meta.json`、`cover.png`、`preview.html` 匹配的确认时，返回 `approval_required`，不会调用微信接口。
 
 因此换 harness 只需要两件事：**让技能目录可被发现** + **每天/隔日固定时间把同一段任务提示交给 Agent**。
 
@@ -35,15 +36,17 @@ python "<技能目录>/scripts/office.py" init \
 严格按 SKILL.md 的「定时任务流程」：
 1) 运行 start --data-dir "{{DATA_DIR}}"；若 due=false，只简短说明未到发刊日并结束。
 2) 若新建或恢复了一期，撰写 article.md 与 meta.json，生成 cover.png，运行 validate 直到 ok=true，再 finalize。
-3) 运行 publish --data-dir "{{DATA_DIR}}" "<issue_dir>"，按 config 投递。
-4) 用一段话汇报：标题、成稿位置、到期/发布状态、需要用户处理的事项。
+3) finalize 后立即停下，进入“待审核”：不要运行 publish，也不要在对话里替用户确认。告诉用户到左侧「AI 办公公众号」→ 查看文章 → 勾选“我已核对这篇，确认没有问题”→“确认无误并投递”。
+4) 用一段话汇报：标题、成稿位置、到期/待审核状态、以及用户下一步要点的按钮。
 
 硬性要求：不编造新闻、数据或实测；动态必须有真实可核验来源；标题≤32字、摘要≤120字；
-保留 AI 辅助创作标识；凭据缺失或无发布权限时如实报告，不要反复重试或假装已发布。
+保留 AI 辅助创作标识；不得写或改 approval.json，不得绕过 approval_required；凭据缺失或无发布权限时如实报告，不要反复重试或假装已发布。
 不要自行改动定时设置、凭据或 config，除非用户明确要求。
 ```
 
 文件版见 `assets/scheduled-prompt.md`，复制后替换占位符即可。
+
+> 人工确认闸门：DSH 插件在「查看文章」预览下提供勾选确认，只有该按钮会写入 `approval.json`。若把技能用于没有 DSH 工作台的其他 harness，需要你自己提供等效的人工审核界面；不要让 Agent 自动写、改或删除 `approval.json` 或代替用户确认。
 
 ## 3. 各调度方式
 
@@ -95,7 +98,7 @@ python "$PY" status --data-dir "$DATA"
 python "$PY" doctor --data-dir "$DATA" --online
 python "$PY" start --data-dir "$DATA"        # 手动检查/领取（到期才创建）
 python "$PY" validate "$ISSUE" --data-dir "$DATA"
-python "$PY" publish "$ISSUE" --data-dir "$DATA"
+python "$PY" publish "$ISSUE" --data-dir "$DATA"   # 先由用户在工作台确认；否则返回 approval_required
 ```
 
 - 错过的到期日：下次手动/自动触发时 `start` 会以当天为发刊日创建新期；`next_due_date` 从当天重新按间隔推进。想完全按原计划补错过的期，请手动运行并遵守“一次只处理一个 active 期”。

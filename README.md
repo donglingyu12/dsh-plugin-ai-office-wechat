@@ -6,8 +6,9 @@
 
 ## 功能
 
-- **内置技能 `ai-office-wechat`**：启用插件后自动进入 DSH 技能目录。它让 Agent 完成「领题 → 写稿 → 生成封面 → 校验 → finalize → 投递微信草稿箱/提交发布」，并带有编辑手册、微信接口说明、40 个种子选题与跨 harness 调度文档。
+- **内置技能 `ai-office-wechat`**：启用插件后自动进入 DSH 技能目录。它让 Agent 完成「领题 → 写稿 → 生成封面 → 校验 → finalize → 等你确认 → 投递微信草稿箱/提交发布」，并带有编辑手册、微信接口说明、40 个种子选题与跨 harness 调度文档。
 - **左侧栏工作台**：显示下次发刊日期、当前期、发布模式、微信凭据是否已配置，以及各期成稿/投递状态。可复制数据目录和配置文件路径。
+- **发布前必须由你确认**：定时任务只写稿并停在「待你审核」，不会自动调用微信接口。你在「查看文章」里看完预览、勾选「我已核对这篇，确认没有问题」并点「确认无误并投递」之后才会发送；确认与文章、封面和预览的内容哈希绑定，改动后旧确认自动失效。
 - **直接看已写好的文章**：点击任一期（包括进行中的）的「查看文章」，在工作台里读到已校验的预览和配图，不需要离开当前页；预览会按公众号排版显示。
 - **工作台里直接问 Agent**：工作台里的输入框可写问题或修改要求，点「带入对话」会切到 DSH 对话并填入草稿，按 Enter 发送（不会擅自自动发送）。之后回到工作台即可看改好的文章。
 - **文件配置，界面不回显密钥**：`config.json` 与 `secrets.local.json` 放在数据目录，由使用者自己填写。工作台只读取「是否已配置」，不会把 AppID / AppSecret 内容返回给浏览器。
@@ -77,9 +78,15 @@ dsh plugin --profile <profile> add <本地目录绝对路径>
 
 也可以不建文件，改为设置环境变量 `WECHAT_APPID` 与 `WECHAT_APPSECRET`。**不要把 AppSecret 提交到 git、发到聊天或贴进 issue。** 工作台只显示“已配置/未配置”，不会返回值。修改后点击工作台右上“刷新”。
 
+## 发布前的人工确认
+
+运行 `office.py publish`（除 `--mode local` 外）必须有一份与当前 `article.md`、`meta.json`、`cover.png`、`preview.html` 完全匹配的 `issues/<date>/approval.json`。这份文件只由工作台里的确认按钮写入；脚本会把它与当前内容做 SHA-256 比对。缺确认或确认后内容有改动，`publish` 会返回 `status: approval_required`（退出码 3），不会调用微信接口。
+
+操作顺序：定时/Agent 写稿并 `finalize` → 工作台点本期「查看文章」→ 看完勾选 → 点「确认无误并投递」。即使当前是 `submit` 模式，也必须先过这道确认；`draft` 模式下投递后仍需到公众号后台确认发布。
+
 ## 账号权限说明
 
-微信自 2025 年 7 月起收回个人主体、未认证企业主体等账号的 `freepublish` 发布接口权限。建议保持 `publish_mode: draft`：Agent 写稿并上传到公众号草稿箱，最后一步到公众号后台或公众号助手确认发布。只有已认证、具备接口权限的账号才建议尝试 `submit`。详见随包技能 `references/wechat-api.md`。
+微信自 2025 年 7 月起收回个人主体、未认证企业主体等账号的 `freepublish` 发布接口权限。建议保持 `publish_mode: draft`：Agent 写稿并准备待审核，你在工作台确认后才上传到公众号草稿箱，随后到公众号后台或公众号助手确认发布。只有已认证、具备接口权限的账号才建议尝试 `submit`。详见随包技能 `references/wechat-api.md`。
 
 ## 开发与验证
 
@@ -90,7 +97,7 @@ node --test
 npm pack --dry-run
 ```
 
-工作台通过宿主注册的只读路由读取数据：`GET /api/ai-office-wechat/status` 返回状态和路径（不返回凭据内容）；`GET /api/ai-office-wechat/article?date=YYYY-MM-DD` 返回该期预览；`GET /api/ai-office-wechat/asset?date=...&name=...` 只读返回该期 `images/` 里的配图。聊天入口通过 DSH Client 的 `uiWorkspace.startSession` 打开对话草稿。技能的实际运行依赖 Python；`node --test` 覆盖 manifest、技能解析、状态读取、路由路径、文章预览和客户端注册。
+工作台通过宿主注册的路由读取数据：`GET /api/ai-office-wechat/status` 返回状态和路径（不返回凭据内容）；`GET /api/ai-office-wechat/article?date=YYYY-MM-DD` 返回该期预览；`GET /api/ai-office-wechat/asset?date=...&name=...` 只读返回该期 `images/` 里的配图。两个 POST 动作是 `POST /api/ai-office-wechat/approve`（只在用户勾选确认后写入确认哈希）和 `POST /api/ai-office-wechat/publish`（只有当前确认有效时才调用 `office.py publish`）。聊天入口通过 DSH Client 的 `uiWorkspace.startSession` 打开对话草稿。技能的实际运行依赖 Python；`node --test` 覆盖 manifest、技能解析、状态读取、路由路径、文章预览、客户端注册和确认哈希失效。
 
 ## 数据与隐私
 

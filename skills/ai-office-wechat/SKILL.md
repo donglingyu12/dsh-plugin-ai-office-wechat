@@ -1,6 +1,6 @@
 ---
 name: ai-office-wechat
-description: 运营“AI 办公”方向微信公众号的隔日 08:00 发刊流程：从选题库领题、写可落地的 AI 办公实操或经核验的 AI 动态、生成封面、校验成稿，并通过微信公众号官方接口投递到草稿箱或发布。Use when running the scheduled ai-office-wechat issue, writing or publishing an AI-office article for 微信公众号, or resuming an unfinished issue of this content pipeline.
+description: 运营“AI 办公”方向微信公众号的隔日 08:00 发刊流程：从选题库领题、写可落地的 AI 办公实操或经核验的 AI 动态、生成封面、校验成稿并提交审核；只有用户在 DSH 工作台看完预览并勾选确认后，才允许通过微信公众号官方接口投递到草稿箱或发布。Use when running the scheduled ai-office-wechat issue, writing or publishing an AI-office article for 微信公众号, or resuming an unfinished issue of this content pipeline.
 ---
 
 # AI 办公公众号 · 隔日发刊
@@ -43,13 +43,23 @@ description: 运营“AI 办公”方向微信公众号的隔日 08:00 发刊流
 3. **生成封面**：`cover "$issue_dir" --data-dir "$DATA"` → `<issue_dir>/cover.png`（900×383，2.35:1）。
 4. **自检**：`validate "$issue_dir" --data-dir "$DATA"`。按 `errors` 修改并重跑直到 `ok:true`；`warnings` 能改则改并说明。校验会写出 `preview.html`，发稿前应自己读一遍。
 5. **锁定本期**：`finalize "$issue_dir" --data-dir "$DATA"`。它把 `next_due_date` 推后 `interval_days` 天并让选题游标前进；幂等，重复调用只会返回 `already_finalized`。**validate 不通过不要 finalize。**
-6. **投递**：`publish "$issue_dir" --data-dir "$DATA"`（默认用 config 的 `publish_mode`；临时可用 `--mode local|draft|submit`）。
+6. **停下，等用户在 DSH 工作台确认（硬闸门）**：`finalize` 后只汇报“待审核”。**不要运行 `publish`，也不要自己创建、修改或删除 `approval.json`。** 告诉用户：
+   - 打开左侧「AI 办公公众号」→ 点本期「查看文章」→ 看完预览后勾选 **「我已核对这篇，确认没有问题」** → 点 **「确认无误并投递」**。
+   - 定时任务也必须在 `finalize` 后结束，由用户在工作台触发确认投递。
+7. **用户确认后的投递与汇报**：只有用户已经点了工作台的确认按钮，或明确要求重试已确认过的同一篇时，才可重跑 `publish "$issue_dir" --data-dir "$DATA"`（默认用 config 的 `publish_mode`；临时可用 `--mode local|draft|submit`）。
+   - `status: approval_required`（退出码 3）→ 没有有效确认，或确认后内容被改动；把工作台确认步骤告诉用户并停下，**不要改 `approval.json`、不要重试绕过**。
    - `status: draft_uploaded` → 已进草稿箱，未群发；告诉用户去公众号后台/公众号助手确认发布。
    - `status: published` → 成功；`publishing` → 已提交处理中，稍后重跑同一命令查询，不会重复提交。
    - `status: credentials_missing`（退出码 2）→ 成稿只在本地，凭据未配置；汇报待办，不要把“没发出去”说成已发布。
    - errcode `48001` / `submit_blocked` → 账号没有 freepublish 接口权限（常见于个人主体/未认证），草稿已在草稿箱；请手动发布，并把 `config.json` 的 `publish_mode` 改成 `draft`。
    - 其他错误：读 `last_error` / `message`，按提示处理并汇报；不要盲目重试，不要改用浏览器自动化或第三方外挂。
-7. **汇报**：用一段话告诉用户：本期标题、成稿位置（`article.md`、`preview.html`、`cover.png`）、到期/发布状态、需要用户做的事。可附上本地预览图片链接。
+8. **汇报**：用一段话告诉用户：本期标题、成稿位置（`article.md`、`preview.html`、`cover.png`）、到期/审核/发布状态、需要用户做的事。可附上本地预览图片链接。
+
+## 人工审核（硬规则）
+
+- 默认流程结束于 `finalize` 后的 **待审核**；用户未在工作台勾选确认前，禁止运行任何 `draft` / `submit` 模式的 `publish`。`--mode local` 不调用微信接口，可用来做本地检查。
+- 审核确认与当前 `article.md`、`meta.json`、`cover.png`、`preview.html` 的字节内容绑定。任何一项改动后旧确认自动失效，需重新 `validate` 并让用户重新确认。
+- 不要替用户“确认”，不要写或改 `approval.json`，不要改 `state.json` 或 `result.json` 来绕过 `approval_required` 闸门。
 
 ## 内容硬规则
 
@@ -64,8 +74,8 @@ description: 运营“AI 办公”方向微信公众号的隔日 08:00 发刊流
 
 - `article.md` 支持：`##`/`###` 标题、段落、粗体、`-`/数字列表、`>` 引用、三反引号代码块、`|表格|`、`![alt](images/xx.png)` 本地图片。不要写原始 HTML（会被转义）。
 - 正文图片先放到 `issue_dir/images/`（png/jpg、<1MB）；发布时脚本自动上传并替换为微信素材 URL。不要使用外链图片。
-- finalize 之前可修改；之后若改正文，重新 `validate` 并看 `preview.html`。发布脚本按 `result.json` 幂等续跑：不重复建草稿、不重复提交。
-- 状态文件：`state.json` 由脚本维护，不要手改；`issues/<date>/result.json` 存投递详情（不含 token）；`topics.json` 可自行增删选题，保持 `id` 唯一、`category` 合法。
+- finalize 之前可修改；之后若改正文、封面或 meta，必须重新 `validate` 并看 `preview.html`；旧审核确认会因内容哈希变化自动失效。发布脚本按 `result.json` 幂等续跑：不重复建草稿、不重复提交。
+- 状态文件：`state.json` 由脚本维护，不要手改；`issues/<date>/approval.json` **只由 DSH 工作台的确认动作写入**；`issues/<date>/result.json` 存投递详情（不含 token）；`topics.json` 可自行增删选题，保持 `id` 唯一、`category` 合法。
 - 可以用 `status --data-dir "$DATA"` 查看全部期与发布状态；`doctor --data-dir "$DATA" [--online]` 检查环境与凭据。
 
 ## 首次配置（只做一次）

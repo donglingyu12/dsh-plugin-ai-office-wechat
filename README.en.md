@@ -8,6 +8,7 @@ Requires DSH `^0.3.0-rc.3`, Node 22.12+ and **Python 3.10+** for the actual draf
 
 - Registers the bundled `ai-office-wechat` skill automatically when enabled. The skill handles topic pickup, drafting, cover generation, validation and delivery to a WeChat draft box or publication via the official API.
 - Adds an **AI office account** entry in the left sidebar. The workbench shows the next due date, current issue, publish mode, whether WeChat credentials are configured, and issue/publish history.
+- **Nothing is sent until you approve it**: the scheduled run drafts and finalizes an issue, then stops at “Needs your review”. Delivery starts only when you check “I reviewed this article and confirm it is good to go” and click “Approve and deliver”. Approval is bound to the SHA-256 of the article, metadata, cover and preview; editing any of them invalidates it and requires a new confirmation.
 - **Read finished articles in place**: click “Read article” on any issue (including the one in progress) to read its validated preview and images inside the workbench, without leaving the page.
 - **Ask the agent from the workbench**: write a question or editing request and click “Open in chat”. It switches to a DSH chat and fills in the draft; press Enter there to send. Nothing is sent automatically.
 - Configuration is file-based: edit `config.json` and `secrets.local.json` in the data directory yourself. The workbench only reports whether secrets are configured; it never returns AppID/AppSecret contents to the browser.
@@ -37,6 +38,10 @@ Requires DSH `^0.3.0-rc.3`, Node 22.12+ and **Python 3.10+** for the actual draf
 
 For personal or unverified accounts WeChat generally limits the publish API; keep `draft` (upload to draft box, confirm manually in the official-account backend). See `skills/ai-office-wechat/references/wechat-api.md`.
 
+## Human confirmation before delivery
+
+`office.py publish` (except `--mode local`) requires an `issues/<date>/approval.json` matching the current `article.md`, `meta.json`, `cover.png` and `preview.html`. Only the workbench confirmation button writes this file. Without a current approval, `publish` returns `status: approval_required` (exit code 3) and makes no WeChat API call. This gate applies to both `draft` and `submit` modes.
+
 ## Development
 
 ```bash
@@ -46,7 +51,7 @@ node --test
 npm pack --dry-run
 ```
 
-The workbench reads data through host routes: `GET /api/ai-office-wechat/status` (status and paths, never credential contents), `GET /api/ai-office-wechat/article?date=YYYY-MM-DD` (issue preview) and `GET /api/ai-office-wechat/asset?date=...&name=...` (only images from that issue's `images/` directory). The chat entry uses DSH Client's `uiWorkspace.startSession` to open a chat draft. No real credentials, articles or analytics are included. Uninstalling the plugin does not delete your data directory.
+The workbench reads data through host routes: `GET /api/ai-office-wechat/status` (status and paths, never credential contents), `GET /api/ai-office-wechat/article?date=YYYY-MM-DD` (issue preview) and `GET /api/ai-office-wechat/asset?date=...&name=...` (only images from that issue's `images/` directory). Two POST actions are `POST /api/ai-office-wechat/approve` (writes the confirmation hash only after the user ticks the review box) and `POST /api/ai-office-wechat/publish` (calls `office.py publish` only while that hash matches the current files). The chat entry uses DSH Client's `uiWorkspace.startSession` to open a chat draft. No real credentials, articles or analytics are included. Uninstalling the plugin does not delete your data directory.
 
 ## License
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 — 2026-12-24
+
+- Adds a mandatory human approval gate before any WeChat delivery. `publish` refuses with `approval_required` unless an `approval.json` matches the SHA-256 of the current article, metadata, cover and preview.
+- Adds “You approve before delivery” to the workbench article reader: review the preview, tick the confirmation checkbox and press “Approve and deliver”.
+- Scheduled runs now stop after `finalize` at “Needs your review”; the SKILL, scheduled prompt and docs no longer tell the agent to publish automatically.
+- Adds tests for the Node/Python shared hash, stale-approval invalidation and the publish gate.
+
 ## 0.1.1 — 2026-12-24
 
 - Adds an in-workbench article reader with the validated issue preview and its images (no iframe, rendered as part of the React panel).

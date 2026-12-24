@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { apply, parseSkillFile, readArticlePreview, readIssueAsset } from '../lib/index.js';
+import { apply, approveIssue, parseSkillFile, readArticlePreview, readIssueAsset } from '../lib/index.js';
 import { readWorkbenchStatus, resolveDataDir } from '../lib/status.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -79,13 +79,16 @@ test('host plugin registers the skill and an absolute status route', () => {
   // Without it the UI receives HTTP 404 from the gateway.
   const byPath = Object.fromEntries(registeredRoutes.map((route) => [route.path, route]));
   assert.deepEqual(Object.keys(byPath).sort(), [
+    '/api/ai-office-wechat/approve',
     '/api/ai-office-wechat/article',
     '/api/ai-office-wechat/asset',
+    '/api/ai-office-wechat/publish',
     '/api/ai-office-wechat/status',
   ]);
   for (const route of registeredRoutes) {
     assert.ok(route.path.startsWith('/'));
-    assert.deepEqual(route.methods, ['GET']);
+    const isAction = route.path.endsWith('/approve') || route.path.endsWith('/publish');
+    assert.deepEqual(route.methods, isAction ? ['POST'] : ['GET']);
     assert.equal(route.requestBody, 'buffered');
     assert.equal(typeof route.fetch, 'function');
   }
@@ -208,6 +211,37 @@ test('article preview rewrites images and assets are read safely', (t) => {
   assert.deepEqual([...asset.bytes], [1, 2, 3]);
   assert.equal(readIssueAsset(dir, '2026-12-24', '../a.png'), null);
   assert.equal(readIssueAsset(dir, '2026-12-24', 'a.txt'), null);
+});
+
+test('approval is tied to the reviewed files and becomes stale after edits', (t) => {
+  const dir = tempDataDir(t);
+  const issueDir = path.join(dir, 'issues', '2026-12-24');
+  mkdirSync(issueDir, { recursive: true });
+  writeFileSync(path.join(dir, 'state.json'), JSON.stringify({
+    interval_days: 2,
+    next_due_date: '2026-12-26',
+    issues: { '2026-12-24': { date: '2026-12-24', title: 'Test', status: 'local_ready' } },
+  }));
+  writeFileSync(path.join(issueDir, 'article.md'), '# Test\n');
+  writeFileSync(path.join(issueDir, 'meta.json'), JSON.stringify({ title: 'Test' }));
+  writeFileSync(path.join(issueDir, 'cover.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  writeFileSync(path.join(issueDir, 'preview.html'), '<html><body><p>Test</p></body></html>');
+
+  const before = readWorkbenchStatus(dir, {});
+  assert.equal(before.issues[0].approval.approved, false);
+  assert.equal(before.issues[0].approval.stale, false);
+  assert.equal(before.publishRequiresApproval, true);
+
+  const approved = approveIssue(dir, '2026-12-24');
+  assert.equal(approved.ok, true);
+  const after = readWorkbenchStatus(dir, {});
+  assert.equal(after.issues[0].approval.approved, true);
+  assert.ok(after.issues[0].approval.approvedAt);
+
+  writeFileSync(path.join(issueDir, 'article.md'), '# Test\nChanged after approval.\n');
+  const changed = readWorkbenchStatus(dir, {});
+  assert.equal(changed.issues[0].approval.approved, false);
+  assert.equal(changed.issues[0].approval.stale, true);
 });
 
 test('client plugin registers its slots and injects the chat workspace service', async () => {

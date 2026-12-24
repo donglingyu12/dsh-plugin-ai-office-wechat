@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import hashlib
 import json
 import os
 import re
@@ -694,6 +695,41 @@ def resolve_credentials(data_dir: Path) -> tuple[str, str, str | None]:
     return appid, secret, source
 
 
+APPROVAL_FILES = ("article.md", "meta.json", "cover.png", "preview.html")
+
+
+def issue_content_hash(issue_dir: Path) -> str | None:
+    """Hash exactly what the user reviewed; the Host uses the same order/bytes."""
+    digest = hashlib.sha256()
+    for name in APPROVAL_FILES:
+        try:
+            data = (issue_dir / name).read_bytes()
+        except OSError:
+            return None
+        digest.update(name.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(data)
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def review_approval(issue_dir: Path) -> dict[str, Any]:
+    """Return the current approval state; any reviewed-file change invalidates it."""
+    current = issue_content_hash(issue_dir)
+    approval_path = issue_dir / "approval.json"
+    if not approval_path.is_file():
+        return {"approved": False, "stale": False, "approved_at": None, "content_hash": current}
+    data = read_json(approval_path, {}) or {}
+    stored = data.get("content_hash") if isinstance(data, dict) else None
+    approved = bool(current and isinstance(stored, str) and stored == current)
+    return {
+        "approved": approved,
+        "stale": bool(stored and not approved),
+        "approved_at": data.get("approved_at") if isinstance(data, dict) else None,
+        "content_hash": current,
+    }
+
+
 def _save_publish_result(issue_dir: Path, data_dir: Path, state: dict, result: dict) -> None:
     result["updated_at"] = now_iso()
     write_json(issue_dir / "result.json", result)
@@ -841,6 +877,25 @@ def cmd_publish(args: argparse.Namespace) -> int:
         )
         return 0
 
+    approval = review_approval(issue_dir)
+    if not approval["approved"]:
+        message = (
+            "文章在上次确认后又有改动，原确认已失效。请在左侧 AI 办公公众号 → 查看文章，重新核对并确认后投递。"
+            if approval["stale"]
+            else "发布前必须由你本人确认：请在左侧 AI 办公公众号 → 查看文章，勾选“我已核对这篇，确认没有问题”，再点“确认无误并投递”。确认前不会调用微信接口。"
+        )
+        emit(
+            {
+                "ok": False,
+                "mode": mode,
+                "stage": "approval",
+                "status": "approval_required",
+                "approval_stale": approval["stale"],
+                "message": message,
+            }
+        )
+        return 3
+
     appid, secret, credential_source = resolve_credentials(data_dir)
     if not (appid and secret):
         emit(
@@ -979,6 +1034,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     issues = []
     for issue_date in sorted(state.get("issues", {})):
         rec = state["issues"][issue_date]
+        approval = review_approval(data_dir / "issues" / issue_date)
         issues.append(
             {
                 "date": issue_date,
@@ -989,6 +1045,9 @@ def cmd_status(args: argparse.Namespace) -> int:
                 "publish_id": rec.get("publish_id"),
                 "publish_status": rec.get("publish_status"),
                 "article_url": rec.get("article_url"),
+                "approved": approval["approved"],
+                "approval_stale": approval["stale"],
+                "approved_at": approval["approved_at"],
             }
         )
     emit(
