@@ -28,13 +28,18 @@ Requires DSH `^0.3.0-rc.3`, Node 22.12+ and **Python 3.10+** for the actual draf
    python "<plugin-dir>/skills/ai-office-wechat/scripts/office.py" init --data-dir "<data-dir>" --start-date 2026-12-24 --interval-days 2
    ```
 
-3. Edit `config.json` and `secrets.local.json` in the data directory.
+3. Click **Configure** at the top right of the workbench, enter the Official Account AppID and AppSecret, and click **Save to this machine**. The plugin writes them directly to `secrets.local.json`; no manual file edit is needed.
 4. Add a DSH scheduled task (Schedules in the sidebar) or just ask: “Use the ai-office-wechat skill to write the next issue from the current topic and show me a preview first.”
 
-## Configuration files
+## Configuration
+
+### WeChat credentials: use the workbench Configure button
+
+Get the **AppID / AppSecret** from the Official Account admin backend (not the login name/password) and add the machine's public outbound IP to its IP allowlist. Click **Configure**, fill in the two fields and click **Save to this machine**. The plugin writes `secrets.local.json` directly and never returns the AppSecret to the UI. Blank fields keep values already saved locally, so you can correct only the AppID without re-entering the secret. Environment variables `WECHAT_APPID` / `WECHAT_APPSECRET` also work and take precedence. Never commit or share the AppSecret.
+
+### Other settings: `config.json`
 
 - `config.json`: `publish_mode` (`local` | `draft` | `submit`; default `draft`), `account_name`, `author`, comment settings, `ai_disclosure`.
-- `secrets.local.json`: `{"appid":"wx_your_appid","secret":"your_appsecret"}` from the official account's setup page. Alternatively set `WECHAT_APPID` / `WECHAT_APPSECRET`. Never commit or share the AppSecret.
 
 For personal or unverified accounts WeChat generally limits the publish API; keep `draft` (upload to draft box, confirm manually in the official-account backend). See `skills/ai-office-wechat/references/wechat-api.md`.
 
@@ -51,7 +56,7 @@ node --test
 npm pack --dry-run
 ```
 
-The workbench reads data through host routes: `GET /api/ai-office-wechat/status` (status and paths, never credential contents), `GET /api/ai-office-wechat/article?date=YYYY-MM-DD` (issue preview) and `GET /api/ai-office-wechat/asset?date=...&name=...` (only images from that issue's `images/` directory). Two POST actions are `POST /api/ai-office-wechat/approve` (writes the confirmation hash only after the user ticks the review box) and `POST /api/ai-office-wechat/publish` (calls `office.py publish` only while that hash matches the current files). The chat entry uses DSH Client's `uiWorkspace.startSession` to open a chat draft. No real credentials, articles or analytics are included. Uninstalling the plugin does not delete your data directory.
+The workbench reads data through host routes: `GET /api/ai-office-wechat/status` (status and paths, never credential contents), `GET /api/ai-office-wechat/article?date=YYYY-MM-DD` (issue preview) and `GET /api/ai-office-wechat/asset?date=...&name=...` (only images from that issue's `images/` directory). POST actions are `/api/ai-office-wechat/approve`, `/api/ai-office-wechat/publish` (admin gated by a current approval hash) and `/api/ai-office-wechat/credentials` (writes the Configure dialog's AppID/AppSecret directly into local `secrets.local.json`, never echoing them). The chat entry uses DSH Client's `uiWorkspace.startSession`; the prefilled prompt carries the skill, data directory, current article and approval rule. No real credentials, articles or analytics are included. Uninstalling the plugin does not delete your data directory.
 
 ## License
 

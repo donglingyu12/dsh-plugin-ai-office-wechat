@@ -11,7 +11,7 @@
 - **发布前必须由你确认**：定时任务只写稿并停在「待你审核」，不会自动调用微信接口。你在每期旁或「查看文章」底部先点 **「审核通过」**，再点 **「发布」**，才会投递；确认与文章、封面和预览的内容哈希绑定，改动后旧审核自动失效，需要重新审核。
 - **直接看已写好的文章**：点击任一期（包括进行中的）的「查看文章」，在工作台里读到已校验的预览和配图，不需要离开当前页；预览会按公众号排版显示。
 - **工作台底部直接问 Agent**：输入框固定在页面底部。点「带入对话」会新开对话，并自动带上 `ai-office-wechat` 技能说明、数据目录和当前文章信息，再附上你写的要求；到新对话里按 Enter 发送。之后回到工作台即可看改好的文章。
-- **文件配置，界面不回显密钥**：`config.json` 与 `secrets.local.json` 放在数据目录，由使用者自己填写。工作台只读取「是否已配置」，不会把 AppID / AppSecret 内容返回给浏览器。
+- **图形化配置，界面不回显密钥**：点工作台右上角的 **配置**，在弹窗里填写公众号 AppID 和 AppSecret，插件直接写入本机 `secrets.local.json`。AppSecret 使用密码输入框、保存后不再回显；留空会保留已有的本机值。`config.json` 仍用于账号名和发布模式等设置。
 - **幂等投递**：投稿进度记在每期的 `result.json`；重复运行不会重复建草稿或重复提交。支持 `local`（只落盘）、`draft`（进草稿箱）、`submit`（直接提交发布，需要账号有接口权限）。
 
 ## 安装
@@ -42,18 +42,26 @@ dsh plugin --profile <profile> add <本地目录绝对路径>
    python "<插件目录>/skills/ai-office-wechat/scripts/office.py" init --data-dir "<数据目录>" --start-date 2026-12-24 --interval-days 2
    ```
 
-3. 自己编辑数据目录里的两个配置文件（详见下一节）。
+3. 点工作台右上角 **配置**，在弹窗里填入公众号 AppID 和 AppSecret，点 **保存到本机**。插件会直接写入数据目录里的 `secrets.local.json`，不需要手动编辑文件。
 4. 在 DSH 左侧 **定时任务** 里设置触发时间（例如每 2 天 08:00 Asia/Shanghai），提示词写明“用 ai-office-wechat 技能执行本期发刊流程”，或直接和 Agent 对话：
 
    > 用 ai-office-wechat 技能，按当前选题写下一期，先给我预览。
 
-## 配置文件
+## 配置
 
-插件不会在网页里收集或保存密码。请手动编辑数据目录里的文件：
+### 微信凭据：点工作台的「配置」按钮
 
-### `config.json`
+从公众号后台「设置与开发 → 基本配置」取得 **AppID / AppSecret**（不是公众号登录账号密码），并把运行机器的公网出口 IP 加进 IP 白名单。
 
-初始化时生成，默认值如下；按需修改：
+1. 点工作台右上角 **配置**。
+2. 在弹窗里填入 **公众号 AppID** 和 **AppSecret**，点 **保存到本机**。
+3. 插件直接写入数据目录的 `secrets.local.json`；页面只显示“已配置 / 未配置”，不会回显 AppSecret。
+
+弹窗里的字段留空会保留已保存的本机值，所以只改 AppID 时 **不用重新填写 AppSecret**。也可以设置环境变量 `WECHAT_APPID` 与 `WECHAT_APPSECRET`（环境变量优先）。**不要把 AppSecret 发到聊天或提交到 git。**
+
+### 其他设置：`config.json`
+
+账号名、发布模式等仍由数据目录里的 `config.json` 控制；初始化时生成，可手工修改：
 
 | 字段 | 默认 | 说明 |
 |---|---|---|
@@ -64,19 +72,6 @@ dsh plugin --profile <profile> add <本地目录绝对路径>
 | `only_fans_can_comment` | `0` | 仅粉丝可评论 |
 | `ai_disclosure` | `true` | 保留 AI 辅助创作标识 |
 | `poll_attempts` / `poll_interval_seconds` | `6` / `3` | `submit` 后查询发布状态的次数与间隔 |
-
-### `secrets.local.json`
-
-从公众号后台「设置与开发 → 基本配置」取得 **AppID / AppSecret**（不是公众号登录账号密码），并把运行机器的公网出口 IP 加进 IP 白名单：
-
-```json
-{
-  "appid": "wx_your_appid",
-  "secret": "your_appsecret"
-}
-```
-
-也可以不建文件，改为设置环境变量 `WECHAT_APPID` 与 `WECHAT_APPSECRET`。**不要把 AppSecret 提交到 git、发到聊天或贴进 issue。** 工作台只显示“已配置/未配置”，不会返回值。修改后点击工作台右上“刷新”。
 
 ## 发布前的人工确认
 
@@ -97,7 +92,7 @@ node --test
 npm pack --dry-run
 ```
 
-工作台通过宿主注册的路由读取数据：`GET /api/ai-office-wechat/status` 返回状态和路径（不返回凭据内容）；`GET /api/ai-office-wechat/article?date=YYYY-MM-DD` 返回该期预览；`GET /api/ai-office-wechat/asset?date=...&name=...` 只读返回该期 `images/` 里的配图。两个 POST 动作是 `POST /api/ai-office-wechat/approve`（只在用户勾选确认后写入确认哈希）和 `POST /api/ai-office-wechat/publish`（只有当前确认有效时才调用 `office.py publish`）。聊天入口通过 DSH Client 的 `uiWorkspace.startSession` 打开对话草稿。技能的实际运行依赖 Python；`node --test` 覆盖 manifest、技能解析、状态读取、路由路径、文章预览、客户端注册和确认哈希失效。
+工作台通过宿主注册的路由读取数据：`GET /api/ai-office-wechat/status` 返回状态和路径（不返回凭据内容）；`GET /api/ai-office-wechat/article?date=YYYY-MM-DD` 返回该期预览；`GET /api/ai-office-wechat/asset?date=...&name=...` 只读返回该期 `images/` 里的配图。POST 动作有：`/api/ai-office-wechat/approve`（审核通过并写入确认哈希）、`/api/ai-office-wechat/publish`（当前审核有效时才调用 `office.py publish`）和 `/api/ai-office-wechat/credentials`（把弹窗里填写的 AppID/AppSecret 直接写入本机 `secrets.local.json`，响应不回显密钥）。聊天入口通过 DSH Client 的 `uiWorkspace.startSession` 打开对话草稿，并将技能、数据目录、当前文章和审核规则一起带进新对话。技能的实际运行依赖 Python；`node --test` 覆盖 manifest、技能解析、状态读取、路由路径、文章预览、客户端注册、凭据保存和确认哈希失效。
 
 ## 数据与隐私
 

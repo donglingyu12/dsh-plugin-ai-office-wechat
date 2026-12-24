@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-ai-office-wechat",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "自动化公众号文章生成和发布：把选题、成稿、封面、校验、人工审核和微信草稿/发布流程带进 DSH；内置 ai-office-wechat 技能，带左侧栏工作台。",
   "type": "module",
   "license": "MIT",

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.5 — 2026-12-24
+
+- Replaces the verbose configuration block with a top-right **配置 / Configure** button.
+- Adds a credential dialog: the user enters the Official Account AppID/AppSecret, and the Host writes them directly to the local `secrets.local.json` (password input, never echoed back; blank fields keep stored values).
+- Validates the AppID shape before saving and does not return either credential in the API response.
+- Removes the usage/config text panels; the bottom composer already explains the chat entry.
+
 ## 0.1.4 — 2026-12-24
 
 - Splits the review flow into two explicit buttons: **审核通过 / Approve** and **发布 / Publish**. Publish stays disabled until approval and configured credentials.

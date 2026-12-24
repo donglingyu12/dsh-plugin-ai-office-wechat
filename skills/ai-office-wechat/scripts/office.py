@@ -1020,6 +1020,8 @@ def cmd_publish(args: argparse.Namespace) -> int:
             out["message"] = "access_token 无效或已过期；检查凭据与 IP 白名单后重跑 publish。"
         elif exc.errcode == 40164:
             out["message"] = "调用 IP 不在公众号 IP 白名单；到公众号后台『设置与开发→基本配置』添加本机出口 IP。"
+        elif exc.errcode in (40013, 40125):
+            out["message"] = "AppID 或 AppSecret 不正确；请在工作台右上角「配置」中核对公众号 AppID / AppSecret 后重试。"
         else:
             out["message"] = "微信接口调用失败，已保存阶段与错误信息；排查后可重跑 publish（脚本会复用已上传的素材和草稿，不会重复发布）。"
         emit(out)

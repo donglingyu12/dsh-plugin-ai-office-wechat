@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { apply, approveIssue, parseSkillFile, readArticlePreview, readIssueAsset } from '../lib/index.js';
+import { apply, approveIssue, parseSkillFile, readArticlePreview, readIssueAsset, saveCredentials } from '../lib/index.js';
 import { readWorkbenchStatus, resolveDataDir } from '../lib/status.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -82,12 +82,13 @@ test('host plugin registers the skill and an absolute status route', () => {
     '/api/ai-office-wechat/approve',
     '/api/ai-office-wechat/article',
     '/api/ai-office-wechat/asset',
+    '/api/ai-office-wechat/credentials',
     '/api/ai-office-wechat/publish',
     '/api/ai-office-wechat/status',
   ]);
   for (const route of registeredRoutes) {
     assert.ok(route.path.startsWith('/'));
-    const isAction = route.path.endsWith('/approve') || route.path.endsWith('/publish');
+    const isAction = route.path.endsWith('/approve') || route.path.endsWith('/publish') || route.path.endsWith('/credentials');
     assert.deepEqual(route.methods, isAction ? ['POST'] : ['GET']);
     assert.equal(route.requestBody, 'buffered');
     assert.equal(typeof route.fetch, 'function');
@@ -242,6 +243,33 @@ test('approval is tied to the reviewed files and becomes stale after edits', (t)
   const changed = readWorkbenchStatus(dir, {});
   assert.equal(changed.issues[0].approval.approved, false);
   assert.equal(changed.issues[0].approval.stale, true);
+});
+
+test('the config dialog API saves credentials locally without echoing them', (t) => {
+  const dir = tempDataDir(t);
+  const invalid = saveCredentials(dir, { appid: 'not-a-real-appid', secret: 'f'.repeat(32) });
+  assert.equal(invalid.ok, false);
+  assert.equal(invalid.status, 'appid_invalid');
+
+  const appid = 'wx1234567890abcdef';
+  const secret = 'a'.repeat(32);
+  const saved = saveCredentials(dir, { appid, secret });
+  assert.equal(saved.ok, true);
+  assert.equal(saved.status, 'saved');
+  assert.equal(JSON.stringify(saved).includes(appid), false);
+  assert.equal(JSON.stringify(saved).includes(secret), false);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(dir, 'secrets.local.json'), 'utf8')), { appid, secret });
+
+  // Correcting just the AppID keeps the stored secret when the secret field is blank.
+  const newAppId = 'wxabcdef1234567890';
+  const corrected = saveCredentials(dir, { appid: newAppId, secret: '' });
+  assert.equal(corrected.ok, true);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(dir, 'secrets.local.json'), 'utf8')), { appid: newAppId, secret });
+  assert.equal(JSON.stringify(corrected).includes(secret), false);
+
+  const missing = saveCredentials(tempDataDir(t), { appid: newAppId, secret: '' });
+  assert.equal(missing.ok, false);
+  assert.equal(missing.status, 'secret_required');
 });
 
 test('client plugin registers its slots and injects the chat workspace service', async () => {
