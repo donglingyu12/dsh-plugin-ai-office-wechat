@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { parseSkillFile } from '../lib/index.js';
+import { apply, parseSkillFile } from '../lib/index.js';
 import { readWorkbenchStatus, resolveDataDir } from '../lib/status.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -39,6 +39,48 @@ test('manifest exposes bundle, client, locale and skill files', () => {
 test('data dir defaults follow the shared environment variable', () => {
   assert.equal(resolveDataDir({ WECHAT_AI_OFFICE_HOME: '' }, 'C:/Users/test'), path.join('C:/Users/test', 'wechat-ai-office'));
   assert.equal(resolveDataDir({ WECHAT_AI_OFFICE_HOME: 'D:/data/ai-office' }, 'C:/Users/test'), path.resolve('D:/data/ai-office'));
+});
+
+test('host plugin registers the skill and an absolute status route', () => {
+  let registeredSkill = null;
+  let registeredRoute = null;
+  let disposedRoute = false;
+  const disposers = [];
+  const fakeCtx = {
+    skills: {
+      register(skill) {
+        registeredSkill = skill;
+        return () => {};
+      },
+    },
+    effect(fn) {
+      disposers.push(fn);
+    },
+    inject(names, callback) {
+      assert.deepEqual(names, ['connection']);
+      callback({
+        connection: {
+          fetch: {
+            register(route) {
+              registeredRoute = route;
+              return () => { disposedRoute = true; };
+            },
+          },
+        },
+        effect(fn) { disposers.push(fn); },
+      });
+    },
+  };
+  apply(fakeCtx);
+  assert.equal(registeredSkill.name, 'ai-office-wechat');
+  assert.equal(registeredSkill.content.includes('# AI 办公公众号'), true);
+  assert.ok(registeredSkill.resourceBase.path.replace(/\\/g, '/').endsWith('/skills/ai-office-wechat'));
+  // Fetch routes are matched against the request path: the leading slash is required.
+  // Without it the UI receives HTTP 404 from the gateway.
+  assert.equal(registeredRoute.path, '/api/ai-office-wechat/status');
+  assert.deepEqual(registeredRoute.methods, ['GET']);
+  assert.equal(registeredRoute.requestBody, 'buffered');
+  assert.equal(typeof registeredRoute.fetch, 'function');
 });
 
 test('reads status, active issue and never exposes secret values', (t) => {
