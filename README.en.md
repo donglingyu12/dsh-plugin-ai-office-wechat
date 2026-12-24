@@ -8,6 +8,8 @@ Requires DSH `^0.3.0-rc.3`, Node 22.12+ and **Python 3.10+** for the actual draf
 
 - Registers the bundled `ai-office-wechat` skill automatically when enabled. The skill handles topic pickup, drafting, cover generation, validation and delivery to a WeChat draft box or publication via the official API.
 - Adds an **AI office account** entry in the left sidebar. The workbench shows the next due date, current issue, publish mode, whether WeChat credentials are configured, and issue/publish history.
+- **Read finished articles in place**: click “Read article” on any issue (including the one in progress) to read its validated preview and images inside the workbench, without leaving the page.
+- **Ask the agent from the workbench**: write a question or editing request and click “Open in chat”. It switches to a DSH chat and fills in the draft; press Enter there to send. Nothing is sent automatically.
 - Configuration is file-based: edit `config.json` and `secrets.local.json` in the data directory yourself. The workbench only reports whether secrets are configured; it never returns AppID/AppSecret contents to the browser.
 
 ## Install
@@ -44,7 +46,7 @@ node --test
 npm pack --dry-run
 ```
 
-The workbench calls the read-only host route `GET api/ai-office-wechat/status`. No real credentials, articles or analytics are included. Uninstalling the plugin does not delete your data directory.
+The workbench reads data through host routes: `GET /api/ai-office-wechat/status` (status and paths, never credential contents), `GET /api/ai-office-wechat/article?date=YYYY-MM-DD` (issue preview) and `GET /api/ai-office-wechat/asset?date=...&name=...` (only images from that issue's `images/` directory). The chat entry uses DSH Client's `uiWorkspace.startSession` to open a chat draft. No real credentials, articles or analytics are included. Uninstalling the plugin does not delete your data directory.
 
 ## License
 

@@ -8,6 +8,8 @@
 
 - **内置技能 `ai-office-wechat`**：启用插件后自动进入 DSH 技能目录。它让 Agent 完成「领题 → 写稿 → 生成封面 → 校验 → finalize → 投递微信草稿箱/提交发布」，并带有编辑手册、微信接口说明、40 个种子选题与跨 harness 调度文档。
 - **左侧栏工作台**：显示下次发刊日期、当前期、发布模式、微信凭据是否已配置，以及各期成稿/投递状态。可复制数据目录和配置文件路径。
+- **直接看已写好的文章**：点击任一期（包括进行中的）的「查看文章」，在工作台里读到已校验的预览和配图，不需要离开当前页；预览会按公众号排版显示。
+- **工作台里直接问 Agent**：工作台里的输入框可写问题或修改要求，点「带入对话」会切到 DSH 对话并填入草稿，按 Enter 发送（不会擅自自动发送）。之后回到工作台即可看改好的文章。
 - **文件配置，界面不回显密钥**：`config.json` 与 `secrets.local.json` 放在数据目录，由使用者自己填写。工作台只读取「是否已配置」，不会把 AppID / AppSecret 内容返回给浏览器。
 - **幂等投递**：投稿进度记在每期的 `result.json`；重复运行不会重复建草稿或重复提交。支持 `local`（只落盘）、`draft`（进草稿箱）、`submit`（直接提交发布，需要账号有接口权限）。
 
@@ -88,7 +90,7 @@ node --test
 npm pack --dry-run
 ```
 
-工作台通过宿主注册的只读路由 `GET api/ai-office-wechat/status` 读取数据，路由只返回状态和路径，不返回凭据内容。技能的实际运行依赖 Python；`node --test` 只测试 manifest、技能解析和状态读取。
+工作台通过宿主注册的只读路由读取数据：`GET /api/ai-office-wechat/status` 返回状态和路径（不返回凭据内容）；`GET /api/ai-office-wechat/article?date=YYYY-MM-DD` 返回该期预览；`GET /api/ai-office-wechat/asset?date=...&name=...` 只读返回该期 `images/` 里的配图。聊天入口通过 DSH Client 的 `uiWorkspace.startSession` 打开对话草稿。技能的实际运行依赖 Python；`node --test` 覆盖 manifest、技能解析、状态读取、路由路径、文章预览和客户端注册。
 
 ## 数据与隐私
 

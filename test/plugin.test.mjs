@@ -3,9 +3,9 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { apply, parseSkillFile } from '../lib/index.js';
+import { apply, parseSkillFile, readArticlePreview, readIssueAsset } from '../lib/index.js';
 import { readWorkbenchStatus, resolveDataDir } from '../lib/status.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -43,7 +43,7 @@ test('data dir defaults follow the shared environment variable', () => {
 
 test('host plugin registers the skill and an absolute status route', () => {
   let registeredSkill = null;
-  let registeredRoute = null;
+  const registeredRoutes = [];
   let disposedRoute = false;
   const disposers = [];
   const fakeCtx = {
@@ -62,7 +62,7 @@ test('host plugin registers the skill and an absolute status route', () => {
         connection: {
           fetch: {
             register(route) {
-              registeredRoute = route;
+              registeredRoutes.push(route);
               return () => { disposedRoute = true; };
             },
           },
@@ -77,10 +77,18 @@ test('host plugin registers the skill and an absolute status route', () => {
   assert.ok(registeredSkill.resourceBase.path.replace(/\\/g, '/').endsWith('/skills/ai-office-wechat'));
   // Fetch routes are matched against the request path: the leading slash is required.
   // Without it the UI receives HTTP 404 from the gateway.
-  assert.equal(registeredRoute.path, '/api/ai-office-wechat/status');
-  assert.deepEqual(registeredRoute.methods, ['GET']);
-  assert.equal(registeredRoute.requestBody, 'buffered');
-  assert.equal(typeof registeredRoute.fetch, 'function');
+  const byPath = Object.fromEntries(registeredRoutes.map((route) => [route.path, route]));
+  assert.deepEqual(Object.keys(byPath).sort(), [
+    '/api/ai-office-wechat/article',
+    '/api/ai-office-wechat/asset',
+    '/api/ai-office-wechat/status',
+  ]);
+  for (const route of registeredRoutes) {
+    assert.ok(route.path.startsWith('/'));
+    assert.deepEqual(route.methods, ['GET']);
+    assert.equal(route.requestBody, 'buffered');
+    assert.equal(typeof route.fetch, 'function');
+  }
 });
 
 test('reads status, active issue and never exposes secret values', (t) => {
@@ -93,6 +101,7 @@ test('reads status, active issue and never exposes secret values', (t) => {
   mkdirSync(path.join(dir, 'issues', '2026-12-24', 'images'), { recursive: true });
   writeFileSync(path.join(dir, 'issues', '2026-12-24', 'article.md'), '# hi');
   writeFileSync(path.join(dir, 'issues', '2026-12-24', 'cover.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  writeFileSync(path.join(dir, 'issues', '2026-12-24', 'preview.html'), '<html><body><p>Article</p><img src="images/a.png"></body></html>');
   writeFileSync(path.join(dir, 'issues', '2026-12-24', 'images', 'a.png'), Buffer.from([1]));
   mkdirSync(path.join(dir, 'issues', '2026-12-26'), { recursive: true });
   writeFileSync(path.join(dir, 'issues', '2026-12-26', 'meta.json'), JSON.stringify({
@@ -143,6 +152,9 @@ test('reads status, active issue and never exposes secret values', (t) => {
   assert.equal(status.issues.length, 1);
   assert.equal(status.issues[0].title, '爆火的 WorkBuddy，打工人到底该怎么用？');
   assert.equal(status.issues[0].status, 'local_ready');
+  assert.equal(status.issues[0].hasArticle, true);
+  assert.equal(status.issues[0].hasPreview, true);
+  assert.equal(status.issues[0].hasCover, true);
   assert.equal(status.activeIssue.date, '2026-12-26');
   assert.equal(status.activeIssue.title, '下一期：WorkBuddy 进阶用法');
   assert.equal(status.activeIssue.hasArticle, true);
@@ -173,4 +185,68 @@ test('environment credentials take precedence and uninitialized data is reported
   const fromEnv = readWorkbenchStatus(dir, { WECHAT_APPID: 'wx_ENV', WECHAT_APPSECRET: 'env-secret' });
   assert.equal(fromEnv.credentials.source, 'env');
   assert.ok(!JSON.stringify(fromEnv).includes('env-secret'));
+});
+
+test('article preview rewrites images and assets are read safely', (t) => {
+  const dir = tempDataDir(t);
+  const issueDir = path.join(dir, 'issues', '2026-12-24');
+  mkdirSync(path.join(issueDir, 'images'), { recursive: true });
+  writeFileSync(path.join(issueDir, 'preview.html'), '<!doctype html><html><body><p>Hot</p><img src="images/a.png" alt="a"><img src="./images/b.jpg"></body></html>');
+  writeFileSync(path.join(issueDir, 'images', 'a.png'), Buffer.from([1, 2, 3]));
+  writeFileSync(path.join(issueDir, 'images', 'b.jpg'), Buffer.from([4, 5]));
+
+  const preview = readArticlePreview(dir, '2026-12-24');
+  assert.ok(preview);
+  assert.ok(preview.html.includes('/api/ai-office-wechat/asset?date=2026-12-24&name=a.png'));
+  assert.ok(preview.html.includes('/api/ai-office-wechat/asset?date=2026-12-24&name=b.jpg'));
+  assert.equal(preview.html.includes('src="images/'), false);
+  assert.equal(readArticlePreview(dir, '../2026-12-24'), null);
+  assert.equal(readArticlePreview(dir, '2026-12-25'), null);
+
+  const asset = readIssueAsset(dir, '2026-12-24', 'a.png');
+  assert.equal(asset.contentType, 'image/png');
+  assert.deepEqual([...asset.bytes], [1, 2, 3]);
+  assert.equal(readIssueAsset(dir, '2026-12-24', '../a.png'), null);
+  assert.equal(readIssueAsset(dir, '2026-12-24', 'a.txt'), null);
+});
+
+test('client plugin registers its slots and injects the chat workspace service', async () => {
+  const previousWindow = globalThis.window;
+  let definition;
+  globalThis.window = { __ModuleLoader__: { load(loaded) { definition = loaded; } } };
+  try {
+    await import(pathToFileURL(path.join(root, 'lib', 'client.js')).href + '?test=' + Date.now());
+    assert.ok(definition);
+    assert.equal(definition.id, 'dsh-plugin-ai-office-wechat');
+    const fakeReact = { createElement() { return null; } };
+    const plugin = definition.factory((name) => {
+      assert.equal(name, 'react');
+      return fakeReact;
+    });
+    assert.ok(plugin.inject.includes('slots'));
+    assert.ok(plugin.inject.includes('locale'));
+    assert.ok(plugin.inject.includes('uiWorkspace'));
+
+    const registered = [];
+    const injectedOwners = [];
+    plugin.apply({
+      locale: { register() { return () => {}; }, bind() { return (key) => key; } },
+      effect() {},
+      slots: {
+        inject(owner, callback) {
+          injectedOwners.push(owner);
+          callback();
+        },
+        register(options) {
+          registered.push(options);
+          return () => {};
+        },
+      },
+    });
+    assert.deepEqual(injectedOwners.sort(), ['main', 'sidebar.panellist']);
+    assert.ok(registered.some((entry) => entry.id === 'ai-office-wechat'));
+    assert.ok(registered.some((entry) => entry.name === 'main' && entry.key === 'ai-office-wechat'));
+  } finally {
+    globalThis.window = previousWindow;
+  }
 });
