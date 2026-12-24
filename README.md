@@ -1,0 +1,102 @@
+# AI 办公公众号工作台（DSH 插件）
+
+把「AI 办公公众号」的整套发刊流程带进 DeepSeek Harness：一个左侧栏工作台 + 一个内置 Agent 技能 `ai-office-wechat`。
+
+适用 DSH `^0.3.0-rc.3`。插件本体零依赖；实际写稿、校验和投递由随包的 Python 脚本完成，需要 **Python 3.10+**（想生成每期定制封面另需 Pillow，没有时用内置默认封面）。
+
+## 功能
+
+- **内置技能 `ai-office-wechat`**：启用插件后自动进入 DSH 技能目录。它让 Agent 完成「领题 → 写稿 → 生成封面 → 校验 → finalize → 投递微信草稿箱/提交发布」，并带有编辑手册、微信接口说明、40 个种子选题与跨 harness 调度文档。
+- **左侧栏工作台**：显示下次发刊日期、当前期、发布模式、微信凭据是否已配置，以及各期成稿/投递状态。可复制数据目录和配置文件路径。
+- **文件配置，界面不回显密钥**：`config.json` 与 `secrets.local.json` 放在数据目录，由使用者自己填写。工作台只读取「是否已配置」，不会把 AppID / AppSecret 内容返回给浏览器。
+- **幂等投递**：投稿进度记在每期的 `result.json`；重复运行不会重复建草稿或重复提交。支持 `local`（只落盘）、`draft`（进草稿箱）、`submit`（直接提交发布，需要账号有接口权限）。
+
+## 安装
+
+### 从本地目录安装
+
+1. 下载或克隆本包到任意目录。
+2. 打开 DSH → **插件（Plugins）** → **添加插件**，选择本目录。DSH 会把它作为可插拔的 profile bundle 安装并在支持热加载的页面立即生效。
+3. 在插件列表中确认 **AI 办公公众号工作台** 已启用。左侧栏会出现「AI 办公公众号」图标，点击进入工作台。
+
+命令行也可以安装已发布的 npm 包或本地目录（具体参数以当前 DSH 版本为准）：
+
+```text
+dsh plugin --profile <profile> add dsh-plugin-ai-office-wechat
+dsh plugin --profile <profile> add <本地目录绝对路径>
+```
+
+### 从插件市场安装
+
+插件发布到 npm 并被一个 DSH 插件市场索引收录后，可在 DSH 的插件市场搜索 `AI 办公公众号工作台` 或包名 `dsh-plugin-ai-office-wechat` 一键安装。当前包的发布状态请查看包的 npm 页面或仓库 README 顶部说明。
+
+## 第一次使用
+
+1. 点击左侧栏的 **AI 办公公众号**，查看并复制数据目录（默认是 `~/wechat-ai-office`；可用环境变量 `WECHAT_AI_OFFICE_HOME` 指定其他位置）。
+2. 初始化数据目录：在 DSH 聊天里对 Agent 说 “**用 ai-office-wechat 技能初始化发刊数据**”，或运行：
+
+   ```bash
+   python "<插件目录>/skills/ai-office-wechat/scripts/office.py" init --data-dir "<数据目录>" --start-date 2026-12-24 --interval-days 2
+   ```
+
+3. 自己编辑数据目录里的两个配置文件（详见下一节）。
+4. 在 DSH 左侧 **定时任务** 里设置触发时间（例如每 2 天 08:00 Asia/Shanghai），提示词写明“用 ai-office-wechat 技能执行本期发刊流程”，或直接和 Agent 对话：
+
+   > 用 ai-office-wechat 技能，按当前选题写下一期，先给我预览。
+
+## 配置文件
+
+插件不会在网页里收集或保存密码。请手动编辑数据目录里的文件：
+
+### `config.json`
+
+初始化时生成，默认值如下；按需修改：
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| `publish_mode` | `draft` | `local` 仅落盘 / `draft` 上传草稿箱 / `submit` 提交发布 |
+| `account_name` | `AI办公效率局` | 封面展示的账号名，可改成你的号 |
+| `author` | `""` | 作者名（≤16 字），`meta.author` 优先 |
+| `need_open_comment` | `1` | 是否打开评论 |
+| `only_fans_can_comment` | `0` | 仅粉丝可评论 |
+| `ai_disclosure` | `true` | 保留 AI 辅助创作标识 |
+| `poll_attempts` / `poll_interval_seconds` | `6` / `3` | `submit` 后查询发布状态的次数与间隔 |
+
+### `secrets.local.json`
+
+从公众号后台「设置与开发 → 基本配置」取得 **AppID / AppSecret**（不是公众号登录账号密码），并把运行机器的公网出口 IP 加进 IP 白名单：
+
+```json
+{
+  "appid": "wx_your_appid",
+  "secret": "your_appsecret"
+}
+```
+
+也可以不建文件，改为设置环境变量 `WECHAT_APPID` 与 `WECHAT_APPSECRET`。**不要把 AppSecret 提交到 git、发到聊天或贴进 issue。** 工作台只显示“已配置/未配置”，不会返回值。修改后点击工作台右上“刷新”。
+
+## 账号权限说明
+
+微信自 2025 年 7 月起收回个人主体、未认证企业主体等账号的 `freepublish` 发布接口权限。建议保持 `publish_mode: draft`：Agent 写稿并上传到公众号草稿箱，最后一步到公众号后台或公众号助手确认发布。只有已认证、具备接口权限的账号才建议尝试 `submit`。详见随包技能 `references/wechat-api.md`。
+
+## 开发与验证
+
+```bash
+node --check lib/client.js
+node --check lib/index.js
+node --test
+npm pack --dry-run
+```
+
+工作台通过宿主注册的只读路由 `GET api/ai-office-wechat/status` 读取数据，路由只返回状态和路径，不返回凭据内容。技能的实际运行依赖 Python；`node --test` 只测试 manifest、技能解析和状态读取。
+
+## 数据与隐私
+
+- 插件不包含任何真实账号、AppID、AppSecret、稿件或统计信息。
+- 数据只保存在你指定的数据目录，不上传到插件作者或第三方；只有 Agent 使用微信 API 时才会把草稿内容发给你配置的公众号账号。
+- `skills/ai-office-wechat/scripts/wechat_client.py` 把访问 token 只保存在内存中，不写日志、不写状态文件。
+- 卸载插件不会删除你的数据目录。
+
+## License
+
+MIT
