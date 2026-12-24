@@ -36,7 +36,7 @@ python "<技能目录>/scripts/office.py" init \
 严格按 SKILL.md 的「定时任务流程」：
 1) 运行 start --data-dir "{{DATA_DIR}}"；若 due=false，只简短说明未到发刊日并结束。
 2) 若新建或恢复了一期，撰写 article.md 与 meta.json，生成 cover.png，运行 validate 直到 ok=true，再 finalize。
-3) finalize 后立即停下，进入“待审核”：不要运行 publish，也不要在对话里替用户确认。告诉用户到左侧「自动化公众号文章生成和发布」→ 查看文章 → 勾选“我已核对这篇，确认没有问题”→“确认无误并投递”。
+3) finalize 后立即停下，进入“待审核”：不要运行 publish，也不要在对话里替用户确认。告诉用户到左侧「自动化公众号文章生成和发布」→ 查看文章 → 先点“审核通过”→“发布”。
 4) 用一段话汇报：标题、成稿位置、到期/待审核状态、以及用户下一步要点的按钮。
 
 硬性要求：不编造新闻、数据或实测；动态必须有真实可核验来源；标题≤32字、摘要≤120字；
@@ -46,7 +46,7 @@ python "<技能目录>/scripts/office.py" init \
 
 文件版见 `assets/scheduled-prompt.md`，复制后替换占位符即可。
 
-> 人工确认闸门：DSH 插件在「查看文章」预览下提供勾选确认，只有该按钮会写入 `approval.json`。若把技能用于没有 DSH 工作台的其他 harness，需要你自己提供等效的人工审核界面；不要让 Agent 自动写、改或删除 `approval.json` 或代替用户确认。
+> 人工确认闸门：DSH 插件在文章旁和预览下提供“审核通过”按钮，只有该按钮会写入 `approval.json`；“发布”按钮只有审核通过后才可点。若把技能用于没有 DSH 工作台的其他 harness，需要你自己提供等效的人工审核界面；不要让 Agent 自动写、改或删除 `approval.json` 或代替用户确认。
 
 ## 3. 各调度方式
 

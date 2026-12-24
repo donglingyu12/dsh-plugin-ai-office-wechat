@@ -1,6 +1,6 @@
 ---
 name: ai-office-wechat
-description: 运营“AI 办公”方向微信公众号的隔日 08:00 发刊流程：从选题库领题、写可落地的 AI 办公实操或经核验的 AI 动态、生成封面、校验成稿并提交审核；只有用户在 DSH 工作台看完预览并勾选确认后，才允许通过微信公众号官方接口投递到草稿箱或发布。Use when running the scheduled ai-office-wechat issue, writing or publishing an AI-office article for 微信公众号, or resuming an unfinished issue of this content pipeline.
+description: 运营“AI 办公”方向微信公众号的隔日 08:00 发刊流程：从选题库领题、写可落地的 AI 办公实操或经核验的 AI 动态、生成封面、校验成稿并提交审核；只有用户在 DSH 工作台看完预览并依次点“审核通过”和“发布”后，才允许通过微信公众号官方接口投递到草稿箱或发布。Use when running the scheduled ai-office-wechat issue, writing or publishing an AI-office article for 微信公众号, or resuming an unfinished issue of this content pipeline.
 ---
 
 # AI 办公公众号 · 隔日发刊
@@ -44,8 +44,8 @@ description: 运营“AI 办公”方向微信公众号的隔日 08:00 发刊流
 4. **自检**：`validate "$issue_dir" --data-dir "$DATA"`。按 `errors` 修改并重跑直到 `ok:true`；`warnings` 能改则改并说明。校验会写出 `preview.html`，发稿前应自己读一遍。
 5. **锁定本期**：`finalize "$issue_dir" --data-dir "$DATA"`。它把 `next_due_date` 推后 `interval_days` 天并让选题游标前进；幂等，重复调用只会返回 `already_finalized`。**validate 不通过不要 finalize。**
 6. **停下，等用户在 DSH 工作台确认（硬闸门）**：`finalize` 后只汇报“待审核”。**不要运行 `publish`，也不要自己创建、修改或删除 `approval.json`。** 告诉用户：
-- 打开左侧「自动化公众号文章生成和发布」→ 点本期「查看文章」→ 看完预览后勾选 **「我已核对这篇，确认没有问题」** → 点 **「确认无误并投递」**。
-   - 定时任务也必须在 `finalize` 后结束，由用户在工作台触发确认投递。
+- 打开左侧「自动化公众号文章生成和发布」→ 点本期「查看文章」→ 看完预览后先点 **「审核通过」** → 再点 **「发布」**。
+- 定时任务也必须在 `finalize` 后结束，由用户在工作台依次触发审核通过和发布。
 7. **用户确认后的投递与汇报**：只有用户已经点了工作台的确认按钮，或明确要求重试已确认过的同一篇时，才可重跑 `publish "$issue_dir" --data-dir "$DATA"`（默认用 config 的 `publish_mode`；临时可用 `--mode local|draft|submit`）。
    - `status: approval_required`（退出码 3）→ 没有有效确认，或确认后内容被改动；把工作台确认步骤告诉用户并停下，**不要改 `approval.json`、不要重试绕过**。
    - `status: draft_uploaded` → 已进草稿箱，未群发；告诉用户去公众号后台/公众号助手确认发布。
@@ -57,7 +57,7 @@ description: 运营“AI 办公”方向微信公众号的隔日 08:00 发刊流
 
 ## 人工审核（硬规则）
 
-- 默认流程结束于 `finalize` 后的 **待审核**；用户未在工作台勾选确认前，禁止运行任何 `draft` / `submit` 模式的 `publish`。`--mode local` 不调用微信接口，可用来做本地检查。
+- 默认流程结束于 `finalize` 后的 **待审核**；用户未在工作台点“审核通过”前，禁止运行任何 `draft` / `submit` 模式的 `publish`。`--mode local` 不调用微信接口，可用来做本地检查。
 - 审核确认与当前 `article.md`、`meta.json`、`cover.png`、`preview.html` 的字节内容绑定。任何一项改动后旧确认自动失效，需重新 `validate` 并让用户重新确认。
 - 不要替用户“确认”，不要写或改 `approval.json`，不要改 `state.json` 或 `result.json` 来绕过 `approval_required` 闸门。
 

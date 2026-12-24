@@ -119,7 +119,7 @@ POST https://api.weixin.qq.com/cgi-bin/freepublish/get?access_token=TOKEN
 
 ## 4. 本技能的幂等与重试策略
 
-- **必须先有人工确认**：`publish`（除 `--mode local`）会先核对 `approval.json` 的内容哈希与当前 `article.md` / `meta.json` / `cover.png` / `preview.html` 是否一致；没有或已过期时返回 `status: approval_required`（退出码 3），不调用任何微信接口。确认只由 DSH 工作台的“确认无误并投递”按钮或用户自己的审核界面写入。
+- **必须先有人工确认**：`publish`（除 `--mode local`）会先核对 `approval.json` 的内容哈希与当前 `article.md` / `meta.json` / `cover.png` / `preview.html` 是否一致；没有或已过期时返回 `status: approval_required`（退出码 3），不调用任何微信接口。确认只由 DSH 工作台的“审核通过”按钮或用户自己的审核界面写入；随后用户再点“发布”。
 - 投递进度保存在当期目录 `result.json`：已上传的 `cover_media_id`、`image_map`（正文图片原路径→微信 URL）、`draft_media_id`、`publish_id`、`publish_status`。
 - 重新运行 `publish` 会复用已保存的 ID，**不会重复创建草稿或重复提交发布**。若已有 `publish_id`，只查询状态。
 - `draft` 模式只上传到草稿箱即成功返回；`submit` 模式提交后按 config 的 `poll_attempts`（默认 6 次）×`poll_interval_seconds`（默认 3 秒）轮询。仍为“发布中”时 `status: publishing`，之后重跑同一个 `publish` 命令即可继续查。
@@ -133,7 +133,7 @@ POST https://api.weixin.qq.com/cgi-bin/freepublish/get?access_token=TOKEN
 ## 5. 最小真实账号验证顺序（建议上线前做）
 
 1. `office.py doctor --data-dir "$DATA" --online`：确认本机能换取 token。
-2. 准备一期测试稿（可先用一篇内部测试内容），在 DSH 工作台查看文章并勾选确认（或由你的审核界面写入匹配的 `approval.json`），再运行 `office.py publish "$ISSUE" --data-dir "$DATA" --mode draft`：确认素材上传成功、后台草稿箱能看到草稿。
+2. 准备一期测试稿（可先用一篇内部测试内容），在 DSH 工作台查看文章并点“审核通过”（或由你的审核界面写入匹配的 `approval.json`），再点“发布”或运行 `office.py publish "$ISSUE" --data-dir "$DATA" --mode draft`：确认素材上传成功、后台草稿箱能看到草稿。
 3. 到草稿箱预览：标题/摘要/作者/封面/正文排版/图片/评论区/“阅读原文”/AI 标识都检查一遍；不要直接发布未审校的测试稿。
 4. 若账号具备发布权限且你确实需要在确认后直接提交，再将 `config.json` 的 `publish_mode` 改为 `submit`，并先用一篇测试稿验证 `freepublish` 与状态查询。个人主体或未认证账号请保持 `draft`。
 

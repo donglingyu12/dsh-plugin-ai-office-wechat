@@ -8,13 +8,13 @@
 | 社区插件市场投稿 | ✅ PR：https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26025 （`dshmarket` 与 DSH Discover 使用的索引） |
 | CI | `check` 通过；`Submission gate` 目前只差 **仓库创建满 1 天**。仓库创建时间 `2026-12-24T03:38:53Z`，门槛约在 **2026-12-25T03:38:53Z（北京时间 11:38）后**自动重跑通过，无需重开 PR 或重推。 |
 | npm 发布 | ⏳ 尚未发布：本机 npm 未登录（`npm whoami` 返回 ENEEDAUTH）。市场收录不依赖 npm；从 GitHub 即可安装。npm 登录后可执行下节命令发布。 |
-| 源码版本 | `0.1.3`（已包含工作台 404 修复、内嵌文章预览、问 Agent 输入框、强制人工审核闸门及工作台更名；见 CHANGELOG） |
+| 源码版本 | `0.1.4`（已更名，并包含工作台 404 修复、内嵌文章预览、审核通过/发布双按钮、底部对话入口和强制人工审核闸门；见 CHANGELOG） |
 
 PR 链接里的 `Submission gate` 是自动门槛：CI 提示“repository is 0.0 days old (needs 1)… this check re-runs by itself and should clear in about 24h. No need to resubmit, push, or close and reopen”。`check`（条目格式/构建）已经成功。
 
 ## 1. 发布 npm 包（可选，但推荐）
 
-包名 `dsh-plugin-ai-office-wechat`，版本 `0.1.3`（2026-12-24 查询 npm 官方源未占用）。本机默认 registry 是 npmmirror；**登录和发布要显式指定官方源**：
+包名 `dsh-plugin-ai-office-wechat`，版本 `0.1.4`（2026-12-24 查询 npm 官方源未占用）。本机默认 registry 是 npmmirror；**登录和发布要显式指定官方源**：
 
 ```bash
 npm login --registry=https://registry.npmjs.org/
@@ -22,7 +22,7 @@ npm whoami --registry=https://registry.npmjs.org/
 npm publish --access public --registry=https://registry.npmjs.org/
 ```
 
-发布后验证（官方源上 `dist-tags.latest` 为 0.1.3，且 tarball 可下载）：
+发布后验证（官方源上 `dist-tags.latest` 为 0.1.4，且 tarball 可下载）：
 
 ```bash
 npm view dsh-plugin-ai-office-wechat version --registry=https://registry.npmjs.org/
@@ -32,7 +32,7 @@ npm view dsh-plugin-ai-office-wechat dist.tarball --registry=https://registry.np
 新包首次发布偶尔会短暂出现 `0.0.0-stage` 占位或 tarball 404，镜像也可能滞后；如遇到，稍等重试/同步镜像，再在一个干净 profile 中验证安装：
 
 ```text
-dsh plugin --profile <profile> add dsh-plugin-ai-office-wechat@0.1.3
+dsh plugin --profile <profile> add dsh-plugin-ai-office-wechat@0.1.4
 ```
 
 本包的 `package.json` 已声明 `repository` 指回上面的 GitHub 仓库，npm 与市场收录会自动关联。

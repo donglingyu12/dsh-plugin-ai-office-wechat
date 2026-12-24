@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4 — 2026-12-24
+
+- Splits the review flow into two explicit buttons: **审核通过 / Approve** and **发布 / Publish**. Publish stays disabled until approval and configured credentials.
+- Shows these actions both on each reviewable issue row and at the bottom of the article reader.
+- Moves the Ask Agent composer to the bottom of the workbench as a sticky panel.
+- Makes the new-chat prompt self-contained: it now prepends the workbench name, `ai-office-wechat` skill instruction, data directory, current article context and the approval rule.
+
 ## 0.1.3 — 2026-12-24
 
 - Renames the workbench and its sidebar entry to **自动化公众号文章生成和发布** (English: Automated WeChat article generation & publishing).

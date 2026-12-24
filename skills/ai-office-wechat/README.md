@@ -1,6 +1,6 @@
 # ai-office-wechat · AI 办公公众号发刊技能
 
-一个可移植的 Agent Skill + 本地 CLI：按「隔日 08:00」节奏，让 Agent 领取选题、写一篇可落地的 AI 办公实操或经核验的 AI 动态，生成封面、校验成稿并提交审核；**只有用户在 DSH 工作台看完预览并勾选确认后**，才通过微信公众号官方接口投递到草稿箱或提交发布。
+一个可移植的 Agent Skill + 本地 CLI：按「隔日 08:00」节奏，让 Agent 领取选题、写一篇可落地的 AI 办公实操或经核验的 AI 动态，生成封面、校验成稿并提交审核；**只有用户在 DSH 工作台看完预览并依次点“审核通过”和“发布”后**，才通过微信公众号官方接口投递到草稿箱或提交发布。
 
 > 不含任何账号凭据。没有配置凭据时，脚本只交付本地成稿与预览，不会假装已发布。
 
@@ -9,7 +9,7 @@
 - **定位**：AI 办公实操 50% + AI 动态 25% + 工具/方法 25%，面向不写代码的职场人。
 - **节奏**：默认 2 天一期，北京时间 08:00；由 `state.json` 的 `next_due_date` 决定是否到期。
 - **防重复**：`result.json` 记住已上传的封面、图片、草稿 ID、发布 ID；重跑 `publish` 不会重复建草稿/重复提交。
-- **人工闸门**：定时任务在 `finalize` 后停下；“确认无误并投递”只由用户在 DSH 工作台点击。`publish` 没有与当前文章/封面/预览匹配的 `approval.json` 会返回 `approval_required`（退出码 3）。默认 `publish_mode: draft` 只写进草稿箱，仍需你到公众号后台确认发布。
+- **人工闸门**：定时任务在 `finalize` 后停下；“审核通过”和“发布”只由用户在 DSH 工作台依次点击。`publish` 没有与当前文章/封面/预览匹配的 `approval.json` 会返回 `approval_required`（退出码 3）。默认 `publish_mode: draft` 只写进草稿箱，仍需你到公众号后台确认发布。
 - **跨 harness**：创作流程写在 `SKILL.md` + `references/`，调度见 `references/scheduling.md`；脚本为纯 Python 标准库，Pillow 可选。
 
 ## 目录结构
@@ -61,7 +61,7 @@ python $PY start    --data-dir "$DATA"
 python $PY cover    "$ISSUE" --data-dir "$DATA"
 python $PY validate "$ISSUE" --data-dir "$DATA"
 python $PY finalize "$ISSUE" --data-dir "$DATA"
-# 在 DSH 工作台看完预览，勾选“我已核对这篇，确认没有问题”，再点“确认无误并投递”
+# 在 DSH 工作台看完预览，先点“审核通过”，再点“发布”
 # 之后才允许 publish（需要用其他 harness 时，自行提供等效的人工审核界面）
 ```
 
@@ -143,7 +143,7 @@ images/         # 可选：正文本地图片（png/jpg，<1MB）
 
 ## 投递状态怎么读
 
-- `approval_required`（退出码 3）：还没确认，或确认后文章/封面/预览有改动。请用户到工作台查看文章并重新勾选确认；不要伪造 `approval.json`。
+- `approval_required`（退出码 3）：还没审核，或审核后文章/封面/预览有改动。请用户到工作台查看文章并重新点“审核通过”；不要伪造 `approval.json`。
 - `draft_uploaded`：已上传草稿箱，**未发布**；到公众平台后台/公众号助手确认后发布。
 - `published`：微信确认发布成功（`publish_status: 0`，可能带 `article_url`）。
 - `publishing`：任务已提交但仍在处理中；稍后重跑同一 `publish` 命令查询，不会重复提交。
@@ -153,7 +153,7 @@ images/         # 可选：正文本地图片（png/jpg，<1MB）
 
 ## 定时
 
-- DSH：安装 `dsh-plugin-ai-office-wechat`（自带技能），用 DSH 定时任务在 Asia/Shanghai 08:00 投递 `assets/scheduled-prompt.md` 替换路径后的提示。支持 RRULE 时可以隔日；否则每天触发由 state 闸门判断。定时任务只写稿并停在“待审核”，投递由用户在工作台确认触发。
+- DSH：安装 `dsh-plugin-ai-office-wechat`（自带技能），用 DSH 定时任务在 Asia/Shanghai 08:00 投递 `assets/scheduled-prompt.md` 替换路径后的提示。支持 RRULE 时可以隔日；否则每天触发由 state 闸门判断。定时任务只写稿并停在“待审核”，投递由用户在工作台先点“审核通过”、再点“发布”触发。
 - 其他 harness：把技能目录放到它的 Agent Skills 目录，或把 `SKILL.md` 当固定工作流提示；用 cron / Windows 任务计划程序 / 平台 trigger 每天 08:00 Asia/Shanghai 投递同一提示。详见 `references/scheduling.md`。
 - 调度器只负责“叫醒 Agent”；就算多触发了几次，`start` 的到期闸门和 `publish` 的幂等 ID 都会防止多发。
 

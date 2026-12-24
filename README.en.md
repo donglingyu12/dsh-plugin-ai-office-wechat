@@ -8,9 +8,9 @@ Requires DSH `^0.3.0-rc.3`, Node 22.12+ and **Python 3.10+** for the actual draf
 
 - Registers the bundled `ai-office-wechat` skill automatically when enabled. The skill handles topic pickup, drafting, cover generation, validation and delivery to a WeChat draft box or publication via the official API.
 - Adds an **Automated WeChat article publishing** entry in the left sidebar. The workbench shows the next due date, current issue, publish mode, whether WeChat credentials are configured, and issue/publish history.
-- **Nothing is sent until you approve it**: the scheduled run drafts and finalizes an issue, then stops at “Needs your review”. Delivery starts only when you check “I reviewed this article and confirm it is good to go” and click “Approve and deliver”. Approval is bound to the SHA-256 of the article, metadata, cover and preview; editing any of them invalidates it and requires a new confirmation.
+- **Nothing is sent until you approve it**: the scheduled run drafts and finalizes an issue, then stops at “Needs your review”. Click **Approve** first, then **Publish**, on the issue row or at the bottom of the article reader. Approval is bound to the SHA-256 of the article, metadata, cover and preview; editing any of them invalidates it and requires a new approval.
 - **Read finished articles in place**: click “Read article” on any issue (including the one in progress) to read its validated preview and images inside the workbench, without leaving the page.
-- **Ask the agent from the workbench**: write a question or editing request and click “Open in chat”. It switches to a DSH chat and fills in the draft; press Enter there to send. Nothing is sent automatically.
+- **Ask the agent from the bottom of the workbench**: the input is docked at the bottom. “Open in chat” opens a new conversation whose prefilled prompt already carries the `ai-office-wechat` skill, data directory and current article context, plus your request. Press Enter there to send. Nothing is sent automatically.
 - Configuration is file-based: edit `config.json` and `secrets.local.json` in the data directory yourself. The workbench only reports whether secrets are configured; it never returns AppID/AppSecret contents to the browser.
 
 ## Install
@@ -40,7 +40,7 @@ For personal or unverified accounts WeChat generally limits the publish API; kee
 
 ## Human confirmation before delivery
 
-`office.py publish` (except `--mode local`) requires an `issues/<date>/approval.json` matching the current `article.md`, `meta.json`, `cover.png` and `preview.html`. Only the workbench confirmation button writes this file. Without a current approval, `publish` returns `status: approval_required` (exit code 3) and makes no WeChat API call. This gate applies to both `draft` and `submit` modes.
+`office.py publish` (except `--mode local`) requires an `issues/<date>/approval.json` matching the current `article.md`, `meta.json`, `cover.png` and `preview.html`. Only the workbench **Approve** button writes this file. Without a current approval, `publish` returns `status: approval_required` (exit code 3) and makes no WeChat API call. This gate applies to both `draft` and `submit` modes. After approval, click **Publish** (or run `publish`) to deliver.
 
 ## Development
 
