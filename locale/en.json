@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "AI office WeChat workbench",
-    "description": "Runs an AI-office WeChat Official Account publishing workflow inside DSH: bundles the ai-office-wechat skill and adds a sidebar workbench showing the next due date, current issue, publish status and whether credentials are configured. You fill in config.json and secrets.local.json (or environment variables) yourself; secrets are never shown in the UI. Supports local, draft and submit modes; draft is recommended for personal or unverified accounts. Drafting, validation and delivery run through the bundled Python scripts (Python 3.10+; Pillow optional for custom covers)."
+    "title": "Automated WeChat article generation & publishing",
+    "description": "Generates, reviews and publishes WeChat Official Account articles inside DSH: bundles the ai-office-wechat skill and adds a sidebar workbench for the next due date, current issue, publish status and credential setup. Read an article preview in place, then explicitly approve it before delivery. You fill in config.json and secrets.local.json (or environment variables) yourself; secrets are never shown in the UI. Supports local, draft and submit modes; draft is recommended for personal or unverified accounts. Drafting, validation and delivery run through the bundled Python scripts (Python 3.10+; Pillow optional for custom covers)."
   }
 }

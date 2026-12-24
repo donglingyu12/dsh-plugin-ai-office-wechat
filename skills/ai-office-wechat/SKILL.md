@@ -44,7 +44,7 @@ description: 运营“AI 办公”方向微信公众号的隔日 08:00 发刊流
 4. **自检**：`validate "$issue_dir" --data-dir "$DATA"`。按 `errors` 修改并重跑直到 `ok:true`；`warnings` 能改则改并说明。校验会写出 `preview.html`，发稿前应自己读一遍。
 5. **锁定本期**：`finalize "$issue_dir" --data-dir "$DATA"`。它把 `next_due_date` 推后 `interval_days` 天并让选题游标前进；幂等，重复调用只会返回 `already_finalized`。**validate 不通过不要 finalize。**
 6. **停下，等用户在 DSH 工作台确认（硬闸门）**：`finalize` 后只汇报“待审核”。**不要运行 `publish`，也不要自己创建、修改或删除 `approval.json`。** 告诉用户：
-   - 打开左侧「AI 办公公众号」→ 点本期「查看文章」→ 看完预览后勾选 **「我已核对这篇，确认没有问题」** → 点 **「确认无误并投递」**。
+- 打开左侧「自动化公众号文章生成和发布」→ 点本期「查看文章」→ 看完预览后勾选 **「我已核对这篇，确认没有问题」** → 点 **「确认无误并投递」**。
    - 定时任务也必须在 `finalize` 后结束，由用户在工作台触发确认投递。
 7. **用户确认后的投递与汇报**：只有用户已经点了工作台的确认按钮，或明确要求重试已确认过的同一篇时，才可重跑 `publish "$issue_dir" --data-dir "$DATA"`（默认用 config 的 `publish_mode`；临时可用 `--mode local|draft|submit`）。
    - `status: approval_required`（退出码 3）→ 没有有效确认，或确认后内容被改动；把工作台确认步骤告诉用户并停下，**不要改 `approval.json`、不要重试绕过**。

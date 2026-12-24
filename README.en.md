@@ -1,13 +1,13 @@
-# AI office WeChat workbench (DSH plugin)
+# Automated WeChat article generation & publishing (DSH plugin)
 
-An AI-office WeChat Official Account publishing workflow for DeepSeek Harness: a left-sidebar workbench plus the bundled `ai-office-wechat` agent skill.
+An automated WeChat Official Account article generation and publishing workflow for DeepSeek Harness: a left-sidebar workbench plus the bundled `ai-office-wechat` agent skill.
 
 Requires DSH `^0.3.0-rc.3`, Node 22.12+ and **Python 3.10+** for the actual drafting workflow. Pillow is optional (without it, uses the bundled default cover).
 
 ## What it does
 
 - Registers the bundled `ai-office-wechat` skill automatically when enabled. The skill handles topic pickup, drafting, cover generation, validation and delivery to a WeChat draft box or publication via the official API.
-- Adds an **AI office account** entry in the left sidebar. The workbench shows the next due date, current issue, publish mode, whether WeChat credentials are configured, and issue/publish history.
+- Adds an **Automated WeChat article publishing** entry in the left sidebar. The workbench shows the next due date, current issue, publish mode, whether WeChat credentials are configured, and issue/publish history.
 - **Nothing is sent until you approve it**: the scheduled run drafts and finalizes an issue, then stops at “Needs your review”. Delivery starts only when you check “I reviewed this article and confirm it is good to go” and click “Approve and deliver”. Approval is bound to the SHA-256 of the article, metadata, cover and preview; editing any of them invalidates it and requires a new confirmation.
 - **Read finished articles in place**: click “Read article” on any issue (including the one in progress) to read its validated preview and images inside the workbench, without leaving the page.
 - **Ask the agent from the workbench**: write a question or editing request and click “Open in chat”. It switches to a DSH chat and fills in the draft; press Enter there to send. Nothing is sent automatically.
@@ -21,7 +21,7 @@ Requires DSH `^0.3.0-rc.3`, Node 22.12+ and **Python 3.10+** for the actual draf
 
 ## First run
 
-1. Open **AI office account** in the left sidebar and copy the data directory (default `~/wechat-ai-office`; override with `WECHAT_AI_OFFICE_HOME`).
+1. Open **Automated WeChat article publishing** in the left sidebar and copy the data directory (default `~/wechat-ai-office`; override with `WECHAT_AI_OFFICE_HOME`).
 2. In DSH chat tell the agent: “Use the ai-office-wechat skill to initialize publishing data.” Or run:
 
    ```bash

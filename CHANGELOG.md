@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3 — 2026-12-24
+
+- Renames the workbench and its sidebar entry to **自动化公众号文章生成和发布** (English: Automated WeChat article generation & publishing).
+- Keeps the npm package id and the bundled skill name unchanged for compatibility.
+
 ## 0.1.2 — 2026-12-24
 
 - Adds a mandatory human approval gate before any WeChat delivery. `publish` refuses with `approval_required` unless an `approval.json` matches the SHA-256 of the current article, metadata, cover and preview.
