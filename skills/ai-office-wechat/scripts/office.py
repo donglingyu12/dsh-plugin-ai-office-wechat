@@ -1019,7 +1019,13 @@ def cmd_publish(args: argparse.Namespace) -> int:
         elif exc.errcode in (40001, 40014, 42001):
             out["message"] = "access_token 无效或已过期；检查凭据与 IP 白名单后重跑 publish。"
         elif exc.errcode == 40164:
-            out["message"] = "调用 IP 不在公众号 IP 白名单；到公众号后台『设置与开发→基本配置』添加本机出口 IP。"
+            ip_match = re.search(r"invalid ip\s+([0-9A-Fa-f:.]+)", exc.errmsg or "")
+            ip_hint = f"（微信看到的出口 IP：{ip_match.group(1)}）" if ip_match else ""
+            out["message"] = (
+                f"调用 IP 不在公众号 API IP 白名单{ip_hint}。"
+                "到微信开发者平台 → 我的业务 → 公众号/服务号 → 基础信息 → 开发密钥 → API IP 白名单，"
+                "添加此 IP 后重试。"
+            )
         elif exc.errcode in (40013, 40125):
             out["message"] = "AppID 或 AppSecret 不正确；请在工作台右上角「配置」中核对公众号 AppID / AppSecret 后重试。"
         else:
@@ -1125,7 +1131,11 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             info["online"] = {"token_ok": bool(token), "message": "已成功获取 access_token"}
         except WeChatError as exc:
             info["online"] = {"token_ok": False, "errcode": exc.errcode, "error": exc.errmsg or str(exc)}
-            problems.append("在线获取 access_token 失败：检查 AppID/AppSecret、IP 白名单与网络")
+            hint = ""
+            ip_match = re.search(r"invalid ip\s+([0-9A-Fa-f:.]+)", exc.errmsg or "")
+            if ip_match:
+                hint = f"（微信看到的出口 IP：{ip_match.group(1)}）"
+            problems.append("在线获取 access_token 失败：检查 AppID/AppSecret、IP 白名单与网络" + hint)
 
     emit({"ok": not problems, "info": info, "warnings_or_problems": problems, "notes": notes})
     return 0 if not problems else 1

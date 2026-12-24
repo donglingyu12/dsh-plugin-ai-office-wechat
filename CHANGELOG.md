@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6 — 2026-12-24
+
+- Turns the bottom composer into a slim, borderless input bar instead of a large card.
+- Pins the composer below the scrolling area so it stays fixed at the bottom of the workbench while articles scroll above it; content no longer hides behind it.
+- Removes the composer heading, explanation paragraph and hint from the visible UI; the placeholder and the single “带入对话 / Open in chat” action carry it.
+
 ## 0.1.5 — 2026-12-24
 
 - Replaces the verbose configuration block with a top-right **配置 / Configure** button.
