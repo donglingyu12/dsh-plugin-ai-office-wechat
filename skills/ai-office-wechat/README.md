@@ -69,7 +69,7 @@ python $PY finalize "$ISSUE" --data-dir "$DATA"
 
 微信官方[发布能力说明](https://developers.weixin.qq.com/doc/subscription/guide/product/publish.html)写明：**2025 年 7 月起，个人主体账号、企业主体未认证账号及不支持认证的账号将被回收 `freepublish` 发布接口权限**。因此：
 
-| 账号 | 自动写稿 + 进草稿箱 (`draft`) | API 直接发布 (`submit`) |
+| 账号 | 自动写稿，确认后进草稿箱 (`draft`) | 确认后 API 直接发布 (`submit`) |
 |---|---|---|
 | 个人主体订阅号 / 未认证企业号 | 通常可用（以账号实际接口为准） | ❌ 常见 `48001`，需在后台/公众号助手手动发 |
 | 已认证企业主体公众号/服务号 | 可用 | ✅ 需有接口权限并配好 IP 白名单 |
